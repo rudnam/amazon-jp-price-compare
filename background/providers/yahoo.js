@@ -13,9 +13,13 @@ const SITE = 'yahoo';
 const SITE_NAME = 'Yahoo!ショッピング';
 const BASE_URL = 'https://shopping.yahoo.co.jp/';
 
-export async function fetchPrice({ query, jan, amazonPrice, settings }) {
-  const searchTerm = jan || query;
-  const searchUrl = `https://shopping.yahoo.co.jp/search?p=${encodeURIComponent(searchTerm)}&X=2`;
+function buildSearchUrl(term) {
+  return `https://shopping.yahoo.co.jp/search?p=${encodeURIComponent(term)}`;
+}
+
+export async function fetchPrice({ query, fallbackQuery, jan, amazonPrice, settings }) {
+  const primaryTerm = jan || query;
+  let searchUrl = buildSearchUrl(primaryTerm);
 
   if (settings?.yahooClientId) {
     try {
@@ -34,28 +38,37 @@ export async function fetchPrice({ query, jan, amazonPrice, settings }) {
   }
 
   try {
-    const html = await fetchHtml(searchUrl);
-    const candidates = parseYahooHtml(html);
-    const { best } = pickBestCandidate(
-      candidates,
-      amazonPrice,
-      settings?.filterOutliers ?? true
-    );
+    const attempts = [primaryTerm];
+    if (fallbackQuery && fallbackQuery !== primaryTerm) {
+      attempts.push(fallbackQuery);
+    }
 
-    if (best) {
-      return {
-        site: SITE,
-        siteName: SITE_NAME,
-        status: 'ok',
-        source: 'scrape',
-        price: best.price,
-        title: best.title,
-        shopName: best.shopName,
-        url: best.url,
-        searchUrl,
-        extra: best.extra,
-        errorMessage: null,
-      };
+    for (const term of attempts) {
+      const attemptUrl = buildSearchUrl(term);
+      searchUrl = attemptUrl;
+      const html = await fetchHtml(attemptUrl);
+      const candidates = parseYahooHtml(html);
+      const { best } = pickBestCandidate(
+        candidates,
+        amazonPrice,
+        settings?.filterOutliers ?? true
+      );
+
+      if (best) {
+        return {
+          site: SITE,
+          siteName: SITE_NAME,
+          status: 'ok',
+          source: 'scrape',
+          price: best.price,
+          title: best.title,
+          shopName: best.shopName,
+          url: best.url,
+          searchUrl: attemptUrl,
+          extra: best.extra,
+          errorMessage: null,
+        };
+      }
     }
 
     return {
@@ -141,10 +154,16 @@ async function fetchFromApi({
 function parseYahooHtml(html) {
   const candidates = [];
 
-  // 1. __NEXT_DATA__
+  // 1. __NEXT_DATA__ (searchResults first, then full tree)
   const nextData = extractNextData(html);
   if (nextData) {
-    walkNextData(nextData, candidates);
+    const sr = nextData?.props?.initialState?.bff?.searchResults;
+    if (sr) {
+      walkNextData(sr, candidates);
+    }
+    if (candidates.length === 0) {
+      walkNextData(nextData, candidates);
+    }
   }
 
   // 2. JSON-LD
@@ -191,8 +210,10 @@ function walkNextData(node, out) {
     return;
   }
 
+  const rawPrice = typeof node.price === 'number' ? node.price : node.actualPrice;
   if (
-    typeof node.price === 'number' &&
+    typeof rawPrice === 'number' &&
+    rawPrice > 0 &&
     typeof node.name === 'string' &&
     typeof node.url === 'string' &&
     node.url.includes('shopping.yahoo.co.jp')
@@ -201,7 +222,7 @@ function walkNextData(node, out) {
     if (node.point?.amount > 0) parts.push(`+${node.point.amount}pt`);
     if (node.shipping?.name) parts.push(node.shipping.name);
     out.push({
-      price: node.price,
+      price: rawPrice,
       title: node.name,
       shopName: node.seller?.name || node.store?.name || '',
       url: node.url,

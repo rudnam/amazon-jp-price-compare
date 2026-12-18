@@ -52,6 +52,17 @@
     return null;
   }
 
+  function extractBrand() {
+    const byline = document.getElementById('bylineInfo');
+    if (!byline) return '';
+    return byline.textContent
+      .replace(/^(?:ブランド|Brand)\s*[:：]\s*/i, '')
+      .replace(/のストアを表示$/g, '')
+      .replace(/^Visit the\s+/i, '')
+      .replace(/\s+Store$/i, '')
+      .trim();
+  }
+
   function extractSpecs() {
     let jan = null;
     let modelNumber = null;
@@ -76,7 +87,12 @@
 
       if (!modelNumber && /(型番|商品モデル番号|メーカー型番)/.test(th)) {
         const cleaned = td.replace(/[\u200E\u200F]/g, '').trim();
-        if (cleaned && cleaned.length >= 3 && cleaned.length <= 40) {
+        if (
+          cleaned &&
+          cleaned.length >= 3 &&
+          cleaned.length <= 40 &&
+          !/^B0[A-Z0-9]{8}$/i.test(cleaned)
+        ) {
           modelNumber = cleaned;
         }
       }
@@ -96,7 +112,13 @@
           const parts = text.split(/[:：]/);
           if (parts[1]) {
             const val = parts[1].trim();
-            if (val.length >= 3 && val.length <= 40) modelNumber = val;
+            if (
+              val.length >= 3 &&
+              val.length <= 40 &&
+              !/^B0[A-Z0-9]{8}$/i.test(val)
+            ) {
+              modelNumber = val;
+            }
           }
         }
       }
@@ -107,14 +129,41 @@
 
   function cleanProductTitle(rawTitle) {
     if (!rawTitle) return '';
-    return rawTitle
+    const stripped = rawTitle
       .replace(/【[^】]*】/g, ' ')
       .replace(/\[[^\]]*\]/g, ' ')
-      .replace(/\([^)]*(?:限定|特典|セット|保証|並行輸入|国内正規品)[^)]*\)/g, ' ')
+      .replace(/（[^）]*）/g, ' ')
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/(?:Amazon\.co\.jp限定|Amazon限定|国内正規品|正規品|新品|送料無料|メーカー保証[^\s]*)/gi, ' ')
+      .split(/\s*[:：\/／|｜—]\s*|\s+-\s+/)[0]
       .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 55)
       .trim();
+
+    const tokens = stripped.split(' ').filter(Boolean);
+    const kept = [];
+    let len = 0;
+    for (const tok of tokens) {
+      if (kept.length >= 4) break;
+      const nextLen = len + (kept.length > 0 ? 1 : 0) + tok.length;
+      if (kept.length > 0 && nextLen > 35) break;
+      kept.push(tok);
+      len = nextLen;
+    }
+    return kept.join(' ').trim() || rawTitle.slice(0, 35).trim();
+  }
+
+  function buildShortFallback(cleanedTitle) {
+    const tokens = cleanedTitle.split(' ').filter(Boolean);
+    const kept = [];
+    let len = 0;
+    for (const tok of tokens) {
+      if (kept.length >= 2) break;
+      const nextLen = len + (kept.length > 0 ? 1 : 0) + tok.length;
+      if (kept.length > 0 && nextLen > 22) break;
+      kept.push(tok);
+      len = nextLen;
+    }
+    return kept.join(' ').trim();
   }
 
   function extractProductInfo() {
@@ -124,22 +173,31 @@
 
     const asin = extractAsin();
     const amazonPrice = extractAmazonPrice();
+    const brand = extractBrand();
     const { jan, modelNumber } = extractSpecs();
     const cleanedTitle = cleanProductTitle(rawTitle);
 
     let matchType = '商品名';
     let query = cleanedTitle;
-    if (jan) {
+    let fallbackQuery = buildShortFallback(cleanedTitle);
+
+    if (modelNumber && modelNumber.length >= 4) {
+      const modelQuery =
+        brand && !modelNumber.toLowerCase().includes(brand.toLowerCase())
+          ? `${brand} ${modelNumber}`
+          : modelNumber;
+      query = modelQuery;
+      fallbackQuery = cleanedTitle;
+      matchType = jan ? 'JAN' : '型番';
+    } else if (jan) {
       matchType = 'JAN';
-    } else if (modelNumber && modelNumber.length >= 4) {
-      matchType = '型番';
-      query = modelNumber;
     }
 
     return {
       asin,
       rawTitle,
-      query: query || rawTitle.slice(0, 55),
+      query: query || rawTitle.slice(0, 35).trim(),
+      fallbackQuery: fallbackQuery || cleanedTitle,
       jan,
       modelNumber,
       matchType,
@@ -414,7 +472,9 @@
 
     const pill = document.createElement('span');
     pill.className = 'ajpc-pill';
-    pill.textContent = product.jan ? `JAN: ${product.jan}` : product.matchType;
+    pill.textContent = product.jan
+      ? `JAN: ${product.jan}`
+      : `${product.matchType}: ${product.query.slice(0, 18)}`;
 
     titleWrap.append(title, pill);
 
@@ -468,6 +528,7 @@
       currentProduct = {
         ...currentProduct,
         query: nextQuery,
+        fallbackQuery: null,
         jan: null,
         matchType: '手動検索',
       };
@@ -617,6 +678,7 @@
       const response = await chrome.runtime.sendMessage({
         type: 'FETCH_PRICES',
         query: product.query,
+        fallbackQuery: product.fallbackQuery,
         jan: product.jan,
         amazonPrice: product.amazonPrice,
         forceRefresh,

@@ -1,4 +1,5 @@
 import {
+  encodeShiftJisPercent,
   extractCandidatesFromJsonLd,
   extractJsonLd,
   fetchHtml,
@@ -11,33 +12,50 @@ const SITE = 'kakaku';
 const SITE_NAME = '価格.com';
 const BASE_URL = 'https://kakaku.com/';
 
-export async function fetchPrice({ query, jan, amazonPrice, settings }) {
-  const searchTerm = jan || query;
-  const searchUrl = `https://kakaku.com/search_results/${encodeURIComponent(searchTerm)}/?sort=priceb`;
+function buildSearchUrl(term) {
+  return `https://kakaku.com/search_results/${encodeShiftJisPercent(term)}/`;
+}
+
+export async function fetchPrice({ query, fallbackQuery, jan, amazonPrice, settings }) {
+  const primaryTerm = jan || query;
+  let searchUrl = buildSearchUrl(primaryTerm);
 
   try {
-    const html = await fetchHtml(searchUrl);
-    const candidates = parseKakakuHtml(html);
-    const { best } = pickBestCandidate(
-      candidates,
-      amazonPrice,
-      settings?.filterOutliers ?? true
-    );
+    const attempts = [primaryTerm];
+    if (fallbackQuery && fallbackQuery !== primaryTerm) {
+      attempts.push(fallbackQuery);
+    }
 
-    if (best) {
-      return {
-        site: SITE,
-        siteName: SITE_NAME,
-        status: 'ok',
-        source: 'scrape',
-        price: best.price,
-        title: best.title,
-        shopName: best.shopName,
-        url: best.url,
-        searchUrl,
-        extra: best.extra || '最安目安',
-        errorMessage: null,
-      };
+    for (const term of attempts) {
+      const attemptUrl = buildSearchUrl(term);
+      searchUrl = attemptUrl;
+      try {
+        const html = await fetchHtml(attemptUrl);
+        const candidates = parseKakakuHtml(html);
+        const { best } = pickBestCandidate(
+          candidates,
+          amazonPrice,
+          settings?.filterOutliers ?? true
+        );
+
+        if (best) {
+          return {
+            site: SITE,
+            siteName: SITE_NAME,
+            status: 'ok',
+            source: 'scrape',
+            price: best.price,
+            title: best.title,
+            shopName: best.shopName,
+            url: best.url,
+            searchUrl: attemptUrl,
+            extra: best.extra || '最安目安',
+            errorMessage: null,
+          };
+        }
+      } catch {
+        // Try next fallback term if this attempt returned 404 or network error
+      }
     }
 
     return {
@@ -73,39 +91,48 @@ export async function fetchPrice({ query, jan, amazonPrice, settings }) {
 function parseKakakuHtml(html) {
   const candidates = [];
 
-  // 1. JSON-LD
-  const jsonLd = extractJsonLd(html);
-  candidates.push(...extractCandidatesFromJsonLd(jsonLd, BASE_URL));
+  // 1. Parse Kakaku result cards (c-list1_cell p-resultItem)
+  const cards = html.split('c-list1_cell p-resultItem');
+  for (let i = 1; i < cards.length && candidates.length < 25; i += 1) {
+    const card = cards[i];
 
-  // 2. Kakaku item/prdsearch links paired with yen prices
-  if (candidates.length === 0) {
-    const itemRegex =
-      /href="((?:https?:\/\/kakaku\.com)?\/(?:item\/K\d+|prdsearch\/)[^"'\s<>]*)"[^>]*>([\s\S]{0,200}?)<\/a>/gi;
-    let match;
-    let count = 0;
-    while ((match = itemRegex.exec(html)) !== null && count < 25) {
-      const url = sanitizeUrl(match[1], BASE_URL);
-      if (!url) continue;
-      const windowHtml = html.slice(match.index, match.index + 2000);
-      const priceMatch =
-        windowHtml.match(/(?:¥|￥|&yen;)\s*([\d,]{2,})/) ||
-        windowHtml.match(/([\d,]{2,})\s*円/);
-      if (!priceMatch) continue;
-      const price = parseYenPrice(priceMatch[1]);
-      if (!price) continue;
+    const linkMatch = card.match(
+      /href="((?:https?:\/\/kakaku\.com)?\/item\/[A-Z]\d+\/?)"/i
+    );
+    if (!linkMatch) continue;
+    const url = sanitizeUrl(linkMatch[1], BASE_URL);
+    if (!url) continue;
 
-      const rawTitle = match[2] || '';
-      const altMatch = rawTitle.match(/(?:alt|title)="([^"]{3,140})"/i);
-      const title = altMatch ? altMatch[1] : rawTitle;
-
-      candidates.push({
-        price,
-        title,
-        shopName: '',
-        url,
-      });
-      count += 1;
+    let price = null;
+    const ptMatch = card.match(/p-item_priceNum[^>]*>[^0-9]*([\d,]+)/);
+    if (ptMatch) {
+      price = parseYenPrice(ptMatch[1]);
     }
+    if (!price) {
+      const yenMatch =
+        card.match(/(?:¥|￥|&yen;|&#165;)\s*([\d,]{2,})/) ||
+        card.match(/([\d,]{3,})\s*円/);
+      if (yenMatch) price = parseYenPrice(yenMatch[1]);
+    }
+    if (!price) continue;
+
+    const nameMatch =
+      card.match(/<p class="p-item_name"[^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i) ||
+      card.match(/alt="([^"]{2,140})"/i);
+    const title = nameMatch ? nameMatch[1] : '';
+
+    candidates.push({
+      price,
+      title,
+      shopName: '',
+      url,
+    });
+  }
+
+  // 2. JSON-LD fallback
+  if (candidates.length === 0) {
+    const jsonLd = extractJsonLd(html);
+    candidates.push(...extractCandidatesFromJsonLd(jsonLd, BASE_URL));
   }
 
   return candidates;

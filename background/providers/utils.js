@@ -227,6 +227,84 @@ export function pickBestCandidate(candidates, amazonPrice, filterOutliers = true
 }
 
 /**
+ * Build a lazy Unicode -> Shift_JIS byte-array lookup map using TextDecoder('shift_jis').
+ */
+let sjisReverseMap = null;
+
+function getSjisReverseMap() {
+  if (sjisReverseMap) return sjisReverseMap;
+  const map = new Map();
+  const decoder = new TextDecoder('shift_jis', { fatal: false });
+
+  // Single-byte ASCII (0x00..0x7F) and half-width katakana (0xA1..0xDF)
+  for (let b = 0; b <= 0x7f; b += 1) {
+    const ch = decoder.decode(new Uint8Array([b]));
+    if (ch && ch !== '\ufffd' && !map.has(ch)) map.set(ch, [b]);
+  }
+  for (let b = 0xa1; b <= 0xdf; b += 1) {
+    const ch = decoder.decode(new Uint8Array([b]));
+    if (ch && ch !== '\ufffd' && !map.has(ch)) map.set(ch, [b]);
+  }
+
+  // Two-byte Shift_JIS characters
+  const leadRanges = [
+    [0x81, 0x9f],
+    [0xe0, 0xfc],
+  ];
+  const trailRanges = [
+    [0x40, 0x7e],
+    [0x80, 0xfc],
+  ];
+  const pair = new Uint8Array(2);
+  for (const [lStart, lEnd] of leadRanges) {
+    for (let lead = lStart; lead <= lEnd; lead += 1) {
+      pair[0] = lead;
+      for (const [tStart, tEnd] of trailRanges) {
+        for (let trail = tStart; trail <= tEnd; trail += 1) {
+          pair[1] = trail;
+          const ch = decoder.decode(pair);
+          if (ch && ch !== '\ufffd' && !map.has(ch)) {
+            map.set(ch, [lead, trail]);
+          }
+        }
+      }
+    }
+  }
+
+  sjisReverseMap = map;
+  return map;
+}
+
+/**
+ * Percent-encode a string in Shift_JIS for Kakaku.com search URLs.
+ */
+export function encodeShiftJisPercent(str) {
+  if (!str) return '';
+  const map = getSjisReverseMap();
+  const out = [];
+
+  for (const ch of String(str)) {
+    if (/^[A-Za-z0-9\-_.~]$/.test(ch)) {
+      out.push(ch);
+      continue;
+    }
+    if (ch === ' ') {
+      out.push('%20');
+      continue;
+    }
+    const bytes = map.get(ch);
+    if (bytes) {
+      for (const b of bytes) {
+        out.push(`%${b.toString(16).toUpperCase().padStart(2, '0')}`);
+      }
+    } else {
+      out.push(encodeURIComponent(ch));
+    }
+  }
+  return out.join('');
+}
+
+/**
  * Extract candidates from JSON-LD objects (ItemList, Product, Offer).
  */
 export function extractCandidatesFromJsonLd(jsonLdList, baseUrl) {

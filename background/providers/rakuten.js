@@ -12,15 +12,19 @@ const SITE = 'rakuten';
 const SITE_NAME = '楽天市場';
 const BASE_URL = 'https://search.rakuten.co.jp/';
 
-export async function fetchPrice({ query, jan, amazonPrice, settings }) {
-  const searchTerm = jan || query;
-  const searchUrl = `https://search.rakuten.co.jp/search/mall/${encodeURIComponent(searchTerm)}/?s=2`;
+function buildSearchUrl(term) {
+  return `https://search.rakuten.co.jp/search/mall/${encodeURIComponent(term)}/`;
+}
+
+export async function fetchPrice({ query, fallbackQuery, jan, amazonPrice, settings }) {
+  const primaryTerm = jan || query;
+  let searchUrl = buildSearchUrl(primaryTerm);
 
   if (settings?.rakutenAppId) {
     try {
       const apiResult = await fetchFromApi({
         appId: settings.rakutenAppId,
-        searchTerm,
+        searchTerm: primaryTerm,
         amazonPrice,
         filterOutliers: settings.filterOutliers ?? true,
         searchUrl,
@@ -32,28 +36,37 @@ export async function fetchPrice({ query, jan, amazonPrice, settings }) {
   }
 
   try {
-    const html = await fetchHtml(searchUrl);
-    const candidates = parseRakutenHtml(html);
-    const { best } = pickBestCandidate(
-      candidates,
-      amazonPrice,
-      settings?.filterOutliers ?? true
-    );
+    const attempts = [primaryTerm];
+    if (fallbackQuery && fallbackQuery !== primaryTerm) {
+      attempts.push(fallbackQuery);
+    }
 
-    if (best) {
-      return {
-        site: SITE,
-        siteName: SITE_NAME,
-        status: 'ok',
-        source: 'scrape',
-        price: best.price,
-        title: best.title,
-        shopName: best.shopName,
-        url: best.url,
-        searchUrl,
-        extra: best.extra,
-        errorMessage: null,
-      };
+    for (const term of attempts) {
+      const attemptUrl = buildSearchUrl(term);
+      searchUrl = attemptUrl;
+      const html = await fetchHtml(attemptUrl);
+      const candidates = parseRakutenHtml(html);
+      const { best } = pickBestCandidate(
+        candidates,
+        amazonPrice,
+        settings?.filterOutliers ?? true
+      );
+
+      if (best) {
+        return {
+          site: SITE,
+          siteName: SITE_NAME,
+          status: 'ok',
+          source: 'scrape',
+          price: best.price,
+          title: best.title,
+          shopName: best.shopName,
+          url: best.url,
+          searchUrl: attemptUrl,
+          extra: best.extra,
+          errorMessage: null,
+        };
+      }
     }
 
     return {
@@ -135,7 +148,7 @@ async function fetchFromApi({
 function parseRakutenHtml(html) {
   const candidates = [];
 
-  // 1. JSON-LD
+  // 1. JSON-LD (ItemList -> ListItem.item -> Product)
   const jsonLd = extractJsonLd(html);
   candidates.push(...extractCandidatesFromJsonLd(jsonLd, BASE_URL));
 
