@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title>Amazon JP Price Compare</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="header">
+    <div class="title-row">
+      <span class="logo">¥</span>
+      <div>
+        <h1>Amazon JP 価格比較</h1>
+        <p class="subtitle">Amazon.co.jp 商品ページに他サイト価格を表示</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="section">
+      <h2>比較サイト</h2>
+      <label class="toggle-row">
+        <span>Yahoo!ショッピング</span>
+        <input type="checkbox" id="site-yahoo" checked>
+      </label>
+      <label class="toggle-row">
+        <span>楽天市場</span>
+        <input type="checkbox" id="site-rakuten" checked>
+      </label>
+      <label class="toggle-row">
+        <span>価格.com</span>
+        <input type="checkbox" id="site-kakaku" checked>
+      </label>
+    </section>
+
+    <section class="section">
+      <h2>検索精度</h2>
+      <label class="toggle-row">
+        <span>極端に安い付属品を除外 (Amazon価格の25%未満)</span>
+        <input type="checkbox" id="filter-outliers" checked>
+      </label>
+    </section>
+
+    <details class="section details-box">
+      <summary>公式API設定 (任意・高精度モード)</summary>
+      <p class="hint">
+        未入力でも動作します。Yahoo! Client ID や楽天 Application ID を入力すると、
+        JANコード検索やポイント・送料表示がより正確になります。
+      </p>
+      <label class="field">
+        <span>Yahoo! Shopping Client ID</span>
+        <input type="password" id="yahoo-client-id" placeholder="dj00aiZp..." autocomplete="off">
+      </label>
+      <label class="field">
+        <span>Rakuten Application ID</span>
+        <input type="password" id="rakuten-app-id" placeholder="101234567890..." autocomplete="off">
+      </label>
+      <button type="button" id="save-keys-btn" class="btn-primary">APIキーを保存</button>
+    </details>
+
+    <section class="section cache-row">
+      <span id="cache-status" class="cache-text">キャッシュ: -- 件</span>
+      <button type="button" id="clear-cache-btn" class="btn-secondary">キャッシュ削除</button>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="popup.js"></script>
+</body>
+</html>
