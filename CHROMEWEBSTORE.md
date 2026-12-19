@@ -93,4 +93,25 @@ https://github.com/rudnam/amazon-jp-price-compare
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
+| 1.0.9 | 2026-12-19 | Added CI/CD auto-publish workflow and hardened 9-category product matching. | Ready |
 | 1.0.7 | 2026-12-19 | Initial Chrome Web Store submission package; includes English/Japanese UI, pack-size matching, and Kakaku color-suffix fix. | Ready |
+
+## CI/CD Auto-Publish Setup (GitHub Actions)
+
+The workflow [`.github/workflows/publish-cws.yml`](.github/workflows/publish-cws.yml) automatically builds the extension ZIP, uploads it to the Chrome Web Store, and submits it for review whenever you push a `v*` tag (or trigger **Run workflow** manually).
+
+### Required GitHub Secrets (`Settings → Secrets and variables → Actions`)
+- `CWS_EXTENSION_ID` — already set to `ojebfnpkpjgmgibilmghkoclaccahjba`
+- `CWS_CLIENT_ID` — Google Cloud OAuth 2.0 Client ID
+- `CWS_CLIENT_SECRET` — Google Cloud OAuth 2.0 Client Secret
+- `CWS_REFRESH_TOKEN` — Google Cloud OAuth 2.0 Refresh Token with `https://www.googleapis.com/auth/chromewebstore` scope
+
+### One-Time Google Cloud Setup
+1. In [Google Cloud Console](https://console.cloud.google.com/), enable **Chrome Web Store API**.
+2. Create an OAuth 2.0 Client ID (Desktop or Web with `https://developers.google.com/oauthplayground` redirect URI).
+3. Use [OAuth 2.0 Playground](https://developers.google.com/oauthplayground) (with your Client ID/Secret) to authorize `https://www.googleapis.com/auth/chromewebstore` and exchange for a Refresh Token.
+4. Add `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, and `CWS_REFRESH_TOKEN` to your GitHub repo secrets.
+
+### Releasing an Update
+1. Bump `"version"` in `manifest.json` and commit.
+2. Push a tag: `git tag v1.0.10 && git push origin v1.0.10`

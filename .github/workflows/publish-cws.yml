@@ -1,0 +1,139 @@
+name: Publish to Chrome Web Store
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Submit uploaded package for review (set false for draft only)'
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate manifest and build extension ZIP
+        run: |
+          python3 - <<'EOF'
+          import json, os, zipfile
+
+          with open('manifest.json', 'r', encoding='utf-8') as f:
+              manifest = json.load(f)
+          assert manifest.get('manifest_version') == 3, 'manifest_version must be 3'
+          print(f"Building {manifest.get('name')} v{manifest.get('version')}")
+
+          os.makedirs('dist', exist_ok=True)
+          out_zip = 'dist/amazon-jp-price-compare.zip'
+
+          include_paths = [
+              'manifest.json',
+              'background',
+              'content',
+              'popup',
+              'icons',
+          ]
+
+          with zipfile.ZipFile(out_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
+              for item in include_paths:
+                  if os.path.isfile(item):
+                      zf.write(item, item)
+                  elif os.path.isdir(item):
+                      for root, _, files in os.walk(item):
+                          for fn in sorted(files):
+                              full = os.path.join(root, fn)
+                              zf.write(full, full)
+          print('Created', out_zip)
+          EOF
+
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: amazon-jp-price-compare-zip
+          path: dist/amazon-jp-price-compare.zip
+
+      - name: Upload & publish to Chrome Web Store
+        env:
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          SHOULD_PUBLISH: ${{ inputs.publish != false }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, urllib.parse, urllib.request
+
+          ext_id = os.environ.get('CWS_EXTENSION_ID', '').strip()
+          client_id = os.environ.get('CWS_CLIENT_ID', '').strip()
+          client_secret = os.environ.get('CWS_CLIENT_SECRET', '').strip()
+          refresh_token = os.environ.get('CWS_REFRESH_TOKEN', '').strip()
+          should_publish = os.environ.get('SHOULD_PUBLISH', 'true').lower() == 'true'
+
+          missing = [k for k, v in [
+              ('CWS_EXTENSION_ID', ext_id),
+              ('CWS_CLIENT_ID', client_id),
+              ('CWS_CLIENT_SECRET', client_secret),
+              ('CWS_REFRESH_TOKEN', refresh_token),
+          ] if not v]
+          if missing:
+              raise SystemExit(f"Missing required GitHub Secrets: {', '.join(missing)}")
+
+          # 1. Exchange refresh token for access token
+          token_data = urllib.parse.urlencode({
+              'client_id': client_id,
+              'client_secret': client_secret,
+              'refresh_token': refresh_token,
+              'grant_type': 'refresh_token',
+          }).encode('utf-8')
+          token_req = urllib.request.Request(
+              'https://oauth2.googleapis.com/token',
+              data=token_data,
+              method='POST',
+          )
+          with urllib.request.urlopen(token_req, timeout=30) as resp:
+              access_token = json.loads(resp.read().decode('utf-8'))['access_token']
+
+          # 2. Upload ZIP package
+          with open('dist/amazon-jp-price-compare.zip', 'rb') as f:
+              zip_bytes = f.read()
+
+          upload_req = urllib.request.Request(
+              f'https://www.googleapis.com/upload/chromewebstore/v1.1/items/{ext_id}',
+              data=zip_bytes,
+              method='PUT',
+              headers={
+                  'Authorization': f'Bearer {access_token}',
+                  'x-goog-api-version': '2',
+                  'Content-Type': 'application/zip',
+              },
+          )
+          with urllib.request.urlopen(upload_req, timeout=60) as resp:
+              upload_res = json.loads(resp.read().decode('utf-8'))
+          print('Upload response:', json.dumps(upload_res))
+          if upload_res.get('uploadState') != 'SUCCESS':
+              raise SystemExit(f"Upload failed: {upload_res}")
+
+          # 3. Publish (submit for review)
+          if should_publish:
+              pub_req = urllib.request.Request(
+                  f'https://www.googleapis.com/chromewebstore/v1.1/items/{ext_id}/publish',
+                  data=b'',
+                  method='POST',
+                  headers={
+                      'Authorization': f'Bearer {access_token}',
+                      'x-goog-api-version': '2',
+                      'Content-Length': '0',
+                  },
+              )
+              with urllib.request.urlopen(pub_req, timeout=30) as resp:
+                  pub_res = json.loads(resp.read().decode('utf-8'))
+              print('Publish response:', json.dumps(pub_res))
+          else:
+              print('Draft upload complete (publish=false).')
+          EOF

@@ -14,3 +14,6 @@ Compare prices on **Amazon.co.jp** product pages with **Yahoo!ショッピング
 3. Click **Load unpacked** and select this folder:
    `/home/francis/.gemini/antigravity/scratch/amazon-jp-price-compare`
 4. Visit any product page on `https://www.amazon.co.jp/`.
+
+## CI/CD Auto-Publish to Chrome Web Store
+Pushing a version tag (e.g. `git tag v1.0.10 && git push origin v1.0.10`) triggers `.github/workflows/publish-cws.yml` to package and submit the extension to the Chrome Web Store automatically. See `CHROMEWEBSTORE.md` for the one-time Google OAuth secret setup.
