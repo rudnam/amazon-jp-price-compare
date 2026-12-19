@@ -13,6 +13,73 @@
     kakaku: { color: '#0055aa', short: '価' },
   };
 
+  const I18N = {
+    en: {
+      cardTitle: 'Price Compare',
+      queryBtn: 'Query',
+      refreshBtn: 'Refresh',
+      searching: 'Searching...',
+      searchBtn: 'Search',
+      queryPlaceholder: 'Enter search keywords...',
+      matchProduct: 'Product',
+      matchModel: 'Model',
+      matchCustom: 'Custom',
+      sites: {
+        yahoo: 'Yahoo! Shopping',
+        rakuten: 'Rakuten',
+        kakaku: 'Kakaku.com',
+      },
+      cheaperSuffix: 'cheaper',
+      sameAsAmazon: 'Same as Amazon',
+      viewSearch: 'View search →',
+      openSearchResults: 'Open search results',
+      noEnabledStores: 'No enabled stores (check extension settings)',
+      fetchErrorPrefix: 'Could not fetch prices',
+      commError: 'Connection error',
+      footerCached: 'Cached (30m)',
+      footerFresh: 'Updated just now',
+      footerTip: 'Check shipping & points on store page',
+    },
+    ja: {
+      cardTitle: '他サイト価格比較',
+      queryBtn: '検索語',
+      refreshBtn: '更新',
+      searching: '検索中...',
+      searchBtn: '再検索',
+      queryPlaceholder: '検索キーワードを入力...',
+      matchProduct: '商品名',
+      matchModel: '型番',
+      matchCustom: '手動検索',
+      sites: {
+        yahoo: 'Yahoo!ショッピング',
+        rakuten: '楽天市場',
+        kakaku: '価格.com',
+      },
+      cheaperSuffix: '安い',
+      sameAsAmazon: 'Amazonと同額',
+      viewSearch: '検索を見る →',
+      openSearchResults: '検索結果ページを開く',
+      noEnabledStores: '有効な比較サイトがありません（拡張機能アイコンから設定できます）',
+      fetchErrorPrefix: '価格を取得できませんでした',
+      commError: '通信エラー',
+      footerCached: 'キャッシュ表示 (30分有効)',
+      footerFresh: '最新価格を取得しました',
+      footerTip: '送料・ポイント等はリンク先で確認',
+    },
+  };
+
+  let activeLanguagePref = 'auto';
+
+  function resolveLang(pref = activeLanguagePref) {
+    if (pref === 'en' || pref === 'ja') return pref;
+    const docLang = (
+      document.documentElement?.lang ||
+      navigator.language ||
+      ''
+    ).toLowerCase();
+    return docLang.startsWith('ja') ? 'ja' : 'en';
+  }
+
   function isProductPage() {
     const path = window.location.pathname;
     return (
@@ -85,7 +152,12 @@
         }
       }
 
-      if (!modelNumber && /(型番|商品モデル番号|メーカー型番)/.test(th)) {
+      if (
+        !modelNumber &&
+        /(型番|商品モデル番号|メーカー型番|item model number|model number|part number|manufacturer part number)/i.test(
+          th
+        )
+      ) {
         const cleaned = td.replace(/[\u200E\u200F]/g, '').trim();
         if (
           cleaned &&
@@ -108,7 +180,12 @@
           const m = text.match(/(\d{13}|\d{8})/);
           if (m) jan = m[1];
         }
-        if (!modelNumber && /(型番|商品モデル番号|メーカー型番)/.test(text)) {
+        if (
+          !modelNumber &&
+          /(型番|商品モデル番号|メーカー型番|item model number|model number|part number|manufacturer part number)/i.test(
+            text
+          )
+        ) {
           const parts = text.split(/[:：]/);
           if (parts[1]) {
             const val = parts[1].trim();
@@ -134,7 +211,10 @@
       .replace(/\[[^\]]*\]/g, ' ')
       .replace(/（[^）]*）/g, ' ')
       .replace(/\([^)]*\)/g, ' ')
-      .replace(/(?:Amazon\.co\.jp限定|Amazon限定|国内正規品|正規品|新品|送料無料|メーカー保証[^\s]*)/gi, ' ')
+      .replace(
+        /(?:Amazon\.co\.jp\s*Exclusive|Amazon\s*Exclusive|Free\s*Shipping|Amazon\.co\.jp限定|Amazon限定|国内正規品|正規品|新品|送料無料|メーカー保証[^\s]*)/gi,
+        ' '
+      )
       .split(/\s*[:：\/／|｜—]\s*|\s+-\s+/)[0]
       .replace(/\s+/g, ' ')
       .trim();
@@ -177,7 +257,7 @@
     const { jan, modelNumber } = extractSpecs();
     const cleanedTitle = cleanProductTitle(rawTitle);
 
-    let matchType = '商品名';
+    let matchTypeKey = 'matchProduct';
     let query = cleanedTitle;
     let fallbackQuery = buildShortFallback(cleanedTitle);
 
@@ -188,9 +268,9 @@
           : modelNumber;
       query = modelQuery;
       fallbackQuery = cleanedTitle;
-      matchType = jan ? 'JAN' : '型番';
+      matchTypeKey = jan ? 'JAN' : 'matchModel';
     } else if (jan) {
-      matchType = 'JAN';
+      matchTypeKey = 'JAN';
     }
 
     return {
@@ -200,7 +280,7 @@
       fallbackQuery: fallbackQuery || cleanedTitle,
       jan,
       modelNumber,
-      matchType,
+      matchTypeKey,
       amazonPrice,
     };
   }
@@ -451,13 +531,24 @@
     return url.startsWith('https://') || url.startsWith('http://');
   }
 
-  function renderCard({ product, loading, results, error, cached, queryOpen = false }) {
+  function renderCard({
+    product,
+    loading,
+    results,
+    error,
+    cached,
+    queryOpen = false,
+    language = activeLanguagePref,
+  }) {
     const root = ensureCardMounted();
     if (!root) return;
 
     const card = root.getElementById('ajpc-card');
     if (!card) return;
     card.replaceChildren();
+
+    const lang = resolveLang(language);
+    const t = I18N[lang];
 
     // Header
     const header = document.createElement('div');
@@ -468,13 +559,15 @@
 
     const title = document.createElement('span');
     title.className = 'ajpc-title';
-    title.textContent = '他サイト価格比較';
+    title.textContent = t.cardTitle;
 
     const pill = document.createElement('span');
     pill.className = 'ajpc-pill';
-    pill.textContent = product.jan
-      ? `JAN: ${product.jan}`
-      : `${product.matchType}: ${product.query.slice(0, 18)}`;
+    const matchLabel =
+      product.matchTypeKey === 'JAN'
+        ? `JAN: ${product.jan}`
+        : `${t[product.matchTypeKey] || t.matchProduct}: ${product.query.slice(0, 18)}`;
+    pill.textContent = matchLabel;
 
     titleWrap.append(title, pill);
 
@@ -484,12 +577,12 @@
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
     editBtn.className = 'ajpc-btn';
-    editBtn.textContent = '検索語';
+    editBtn.textContent = t.queryBtn;
 
     const refreshBtn = document.createElement('button');
     refreshBtn.type = 'button';
     refreshBtn.className = 'ajpc-btn';
-    refreshBtn.textContent = loading ? '検索中...' : '更新';
+    refreshBtn.textContent = loading ? t.searching : t.refreshBtn;
     refreshBtn.disabled = loading;
 
     actions.append(editBtn, refreshBtn);
@@ -504,12 +597,12 @@
     queryInput.type = 'text';
     queryInput.className = 'ajpc-query-input';
     queryInput.value = product.query;
-    queryInput.placeholder = '検索キーワードを入力...';
+    queryInput.placeholder = t.queryPlaceholder;
 
     const applyBtn = document.createElement('button');
     applyBtn.type = 'submit';
     applyBtn.className = 'ajpc-btn';
-    applyBtn.textContent = '再検索';
+    applyBtn.textContent = t.searchBtn;
 
     queryBar.append(queryInput, applyBtn);
     card.appendChild(queryBar);
@@ -530,7 +623,7 @@
         query: nextQuery,
         fallbackQuery: null,
         jan: null,
-        matchType: '手動検索',
+        matchTypeKey: 'matchCustom',
       };
       runLookup(currentProduct, { forceRefresh: true, queryOpen: true });
     });
@@ -559,7 +652,7 @@
     if (error) {
       const errEl = document.createElement('div');
       errEl.className = 'ajpc-sub';
-      errEl.textContent = `価格を取得できませんでした: ${error}`;
+      errEl.textContent = `${t.fetchErrorPrefix}: ${error}`;
       list.appendChild(errEl);
       card.appendChild(list);
       return;
@@ -568,7 +661,7 @@
     if (!results || results.length === 0) {
       const emptyEl = document.createElement('div');
       emptyEl.className = 'ajpc-sub';
-      emptyEl.textContent = '有効な比較サイトがありません（拡張機能アイコンから設定できます）';
+      emptyEl.textContent = t.noEnabledStores;
       list.appendChild(emptyEl);
       card.appendChild(list);
       return;
@@ -601,17 +694,15 @@
 
       const siteName = document.createElement('span');
       siteName.className = 'ajpc-site-name';
-      siteName.textContent = item.siteName;
+      siteName.textContent = t.sites[item.site] || item.siteName;
 
       const sub = document.createElement('span');
       sub.className = 'ajpc-sub';
       if (item.status === 'ok') {
         const subParts = [item.shopName, item.extra, item.title].filter(Boolean);
-        sub.textContent = subParts.join(' · ') || '商品ページを開く';
-      } else if (item.status === 'error') {
-        sub.textContent = '検索結果ページを開く';
+        sub.textContent = subParts.join(' · ') || t.openSearchResults;
       } else {
-        sub.textContent = item.extra || '検索結果ページを開く';
+        sub.textContent = t.openSearchResults;
       }
 
       info.append(siteName, sub);
@@ -633,20 +724,20 @@
           const diffEl = document.createElement('span');
           if (diff < 0) {
             diffEl.className = 'ajpc-diff ajpc-diff-cheaper';
-            diffEl.textContent = `${formatYen(Math.abs(diff))} 安い`;
+            diffEl.textContent = `${formatYen(Math.abs(diff))} ${t.cheaperSuffix}`;
           } else if (diff > 0) {
             diffEl.className = 'ajpc-diff ajpc-diff-higher';
             diffEl.textContent = `+${formatYen(diff)}`;
           } else {
             diffEl.className = 'ajpc-diff ajpc-diff-higher';
-            diffEl.textContent = 'Amazonと同額';
+            diffEl.textContent = t.sameAsAmazon;
           }
           right.appendChild(diffEl);
         }
       } else {
         const fallback = document.createElement('span');
         fallback.className = 'ajpc-fallback-link';
-        fallback.textContent = '検索を見る →';
+        fallback.textContent = t.viewSearch;
         right.appendChild(fallback);
       }
 
@@ -659,9 +750,9 @@
     const footer = document.createElement('div');
     footer.className = 'ajpc-footer';
     const note = document.createElement('span');
-    note.textContent = cached ? 'キャッシュ表示 (30分有効)' : '最新価格を取得しました';
+    note.textContent = cached ? t.footerCached : t.footerFresh;
     const tip = document.createElement('span');
-    tip.textContent = '送料・ポイント等はリンク先で確認';
+    tip.textContent = t.footerTip;
     footer.append(note, tip);
     card.appendChild(footer);
   }
@@ -684,12 +775,16 @@
         forceRefresh,
       });
 
+      if (response?.language) {
+        activeLanguagePref = response.language;
+      }
+
       requestAnimationFrame(() => {
         if (!response || !response.ok) {
           renderCard({
             product,
             loading: false,
-            error: response?.error || '通信エラー',
+            error: response?.error || I18N[resolveLang()].commError,
             queryOpen,
           });
           return;
@@ -700,6 +795,7 @@
           results: response.results,
           cached: response.cached,
           queryOpen,
+          language: response.language,
         });
       });
     } catch (err) {
@@ -707,7 +803,7 @@
         renderCard({
           product,
           loading: false,
-          error: err?.message || '通信エラー',
+          error: err?.message || I18N[resolveLang()].commError,
           queryOpen,
         });
       });

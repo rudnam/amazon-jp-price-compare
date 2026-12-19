@@ -80,6 +80,9 @@ async function saveSettings(incoming) {
     yahooClientId: String(incoming.yahooClientId ?? current.yahooClientId).trim(),
     rakutenAppId: String(incoming.rakutenAppId ?? current.rakutenAppId).trim(),
     cacheTtlMinutes: Number(incoming.cacheTtlMinutes ?? current.cacheTtlMinutes) || 30,
+    language: ['auto', 'en', 'ja'].includes(incoming.language)
+      ? incoming.language
+      : current.language || 'auto',
   };
   await chrome.storage.local.set({ [SETTINGS_KEY]: next });
   return next;
@@ -106,7 +109,13 @@ async function handleFetchPrices({
   );
 
   if (enabledProviders.length === 0) {
-    return { ok: true, results: [], cached: false, timestamp: Date.now() };
+    return {
+      ok: true,
+      results: [],
+      cached: false,
+      timestamp: Date.now(),
+      language: settings.language || 'auto',
+    };
   }
 
   const cacheKey = `${CACHE_PREFIX}${cleanJan || cleanQuery}`;
@@ -124,6 +133,7 @@ async function handleFetchPrices({
           results: filtered,
           cached: true,
           timestamp: entry.timestamp,
+          language: settings.language || 'auto',
         };
       }
     }
@@ -167,7 +177,13 @@ async function handleFetchPrices({
   });
   await pruneCacheIfNeeded();
 
-  return { ok: true, results, cached: false, timestamp };
+  return {
+    ok: true,
+    results,
+    cached: false,
+    timestamp,
+    language: settings.language || 'auto',
+  };
 }
 
 async function countCacheEntries() {

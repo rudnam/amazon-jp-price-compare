@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS = {
   yahooClientId: '',
   rakutenAppId: '',
   cacheTtlMinutes: 30,
+  language: 'auto',
 };
 
 /**
