@@ -20,11 +20,10 @@ function buildSearchUrl(term) {
   return `https://kakaku.com/search_results/${encodeShiftJisPercent(sanitized)}/`;
 }
 
-function stripColorSuffix(term) {
+function extractBaseModel(term) {
   if (!term) return '';
-  return String(term)
-    .replace(/\b([A-Z]{1,4}-[A-Z0-9]{2,8})-[A-Z]{1,3}\b/gi, '$1')
-    .trim();
+  const match = String(term).match(/\b([A-Z]{1,4}-[A-Z0-9]{2,8})(?:-[A-Z]{1,3})?\b/i);
+  return match ? match[1].toUpperCase() : '';
 }
 
 export async function fetchPrice({
@@ -36,7 +35,7 @@ export async function fetchPrice({
   settings,
 }) {
   const primaryTerm = jan || query;
-  const baseModelTerm = !jan ? stripColorSuffix(primaryTerm) : '';
+  const baseModelTerm = !jan ? extractBaseModel(primaryTerm) : '';
   let searchUrl = buildSearchUrl(primaryTerm);
 
   try {

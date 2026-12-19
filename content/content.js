@@ -103,6 +103,8 @@
       .replace(/のストアを表示$/g, '')
       .replace(/^Visit the\s+/i, '')
       .replace(/\s+Store$/i, '')
+      .replace(/\([^)]*\)/g, '')
+      .replace(/（[^）]*）/g, '')
       .trim();
   }
 
