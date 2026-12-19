@@ -640,10 +640,12 @@
     try {
       let lookupQuery = product.query;
       let lookupFallback = product.fallbackQuery;
+      let referenceTitle = product.rawTitle;
 
       if (product.asin && !product.jan && !hasJapanese(lookupQuery)) {
         const jpRawTitle = await fetchJapaneseTitle(product.asin);
         if (jpRawTitle) {
+          referenceTitle = jpRawTitle;
           const jpQuery = cleanProductTitle(jpRawTitle);
           const jpFallback = buildShortFallback(jpQuery);
           if (product.matchTypeKey === 'matchModel') {
@@ -659,6 +661,7 @@
         type: 'FETCH_PRICES',
         query: lookupQuery,
         fallbackQuery: lookupFallback,
+        referenceTitle,
         jan: product.jan,
         amazonPrice: product.amazonPrice,
         forceRefresh,

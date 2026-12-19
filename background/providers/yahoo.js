@@ -17,7 +17,14 @@ function buildSearchUrl(term) {
   return `https://shopping.yahoo.co.jp/search?p=${encodeURIComponent(term)}`;
 }
 
-export async function fetchPrice({ query, fallbackQuery, jan, amazonPrice, settings }) {
+export async function fetchPrice({
+  query,
+  fallbackQuery,
+  referenceTitle,
+  jan,
+  amazonPrice,
+  settings,
+}) {
   const primaryTerm = jan || query;
   let searchUrl = buildSearchUrl(primaryTerm);
 
@@ -51,7 +58,8 @@ export async function fetchPrice({ query, fallbackQuery, jan, amazonPrice, setti
       const { best } = pickBestCandidate(
         candidates,
         amazonPrice,
-        settings?.filterOutliers ?? true
+        settings?.filterOutliers ?? true,
+        { referenceTitle, query: term, jan }
       );
 
       if (best) {

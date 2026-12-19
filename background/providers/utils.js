@@ -182,11 +182,124 @@ export function parseYenPrice(val) {
   return Number.isFinite(num) && num > 0 ? num : null;
 }
 
+function normalizeText(str) {
+  if (!str) return '';
+  return String(str)
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/【[^】]*】/g, ' ')
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/[()（）「」『』/／,:：・\-－—|｜]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractTokens(str) {
+  const norm = normalizeText(str);
+  if (!norm) return new Set();
+  const tokens = new Set();
+  for (const part of norm.split(' ')) {
+    if (!part) continue;
+    if (part.length >= 2) {
+      tokens.add(part);
+    }
+    if (/[\u3040-\u30ff\u3400-\u9fff]{3,}/.test(part)) {
+      for (let i = 0; i < part.length - 1; i += 1) {
+        tokens.add(part.slice(i, i + 2));
+      }
+    }
+  }
+  return tokens;
+}
+
+function extractPackInfo(str) {
+  const norm = normalizeText(str);
+  const counts = new Set();
+  const multipliers = new Set();
+
+  for (const m of String(str || '').normalize('NFKC').matchAll(/[×xX\*]\s*(\d+)/g)) {
+    const n = Number.parseInt(m[1], 10);
+    if (n >= 2 && n <= 100) {
+      counts.add(n);
+      multipliers.add(n);
+    }
+  }
+  for (const m of norm.matchAll(/(\d+)\s*(?:袋|箱|セット|本|個|缶|パック|足|枚|ケース|食)/g)) {
+    const n = Number.parseInt(m[1], 10);
+    if (n >= 1 && n <= 100) {
+      counts.add(n);
+      if (n >= 2) multipliers.add(n);
+    }
+  }
+  return { counts, multipliers };
+}
+
+function scoreCandidate(candidate, { referenceTitle, query, amazonPrice }) {
+  const refText = referenceTitle || query || '';
+  const candTitle = candidate?.title || '';
+  if (!refText || !candTitle) return 0;
+
+  const refTokens = extractTokens(refText);
+  const queryTokens = extractTokens(query || '');
+  const candTokens = extractTokens(candTitle);
+
+  if (refTokens.size === 0 || candTokens.size === 0) return 0;
+
+  let refOverlap = 0;
+  for (const tok of refTokens) {
+    if (candTokens.has(tok)) refOverlap += 1;
+  }
+  let score = refOverlap / refTokens.size;
+
+  if (queryTokens.size > 0) {
+    let qOverlap = 0;
+    for (const tok of queryTokens) {
+      if (candTokens.has(tok)) qOverlap += 1;
+    }
+    score = Math.max(score, (score + qOverlap / queryTokens.size) / 2);
+  }
+
+  // Pack-count matching
+  const refPack = extractPackInfo(refText);
+  const candPack = extractPackInfo(candTitle);
+  const refHasMulti = [...refPack.multipliers].some((n) => n >= 2);
+  const candHasMulti = [...candPack.multipliers].some((n) => n >= 2);
+
+  if (refHasMulti) {
+    const refExplicitMult = [...String(refText).normalize('NFKC').matchAll(/[×xX\*]\s*(\d+)/g)]
+      .map((m) => Number.parseInt(m[1], 10))
+      .filter((n) => n >= 2);
+
+    const sharedMult = [...refPack.multipliers].some((n) => candPack.counts.has(n));
+    if (sharedMult) {
+      score += 0.35;
+    } else if (refExplicitMult.length > 0 && !refExplicitMult.some((n) => candPack.counts.has(n))) {
+      score -= 0.35;
+    }
+  } else if (!refHasMulti && candHasMulti && amazonPrice > 0 && candidate.price > amazonPrice * 2.2) {
+    score -= 0.35;
+  }
+
+  // Price proximity bonus
+  if (amazonPrice > 0) {
+    if (candidate.price >= amazonPrice * 0.45 && candidate.price <= amazonPrice * 1.8) {
+      score += 0.15;
+    }
+  }
+
+  return score;
+}
+
 /**
  * Deduplicate candidates, optionally filter out low-price accessories/outliers,
- * and sort ascending by price.
+ * score relevance against referenceTitle/query, and sort ascending by price.
  */
-export function pickBestCandidate(candidates, amazonPrice, filterOutliers = true) {
+export function pickBestCandidate(
+  candidates,
+  amazonPrice,
+  filterOutliers = true,
+  matchContext = {}
+) {
   const seen = new Set();
   const valid = [];
 
@@ -213,10 +326,29 @@ export function pickBestCandidate(candidates, amazonPrice, filterOutliers = true
 
   let pool = valid;
   if (filterOutliers && amazonPrice && amazonPrice > 0) {
-    const threshold = amazonPrice * 0.25;
+    const threshold = amazonPrice * 0.30;
     const filtered = valid.filter((c) => c.price >= threshold);
     if (filtered.length > 0) {
       pool = filtered;
+    }
+  }
+
+  const { referenceTitle, query, jan } = matchContext || {};
+  if ((referenceTitle || query) && !jan) {
+    const scored = pool.map((c) => ({
+      candidate: c,
+      score: scoreCandidate(c, { referenceTitle, query, amazonPrice }),
+    }));
+    const maxScore = Math.max(...scored.map((s) => s.score));
+    if (maxScore < 0.18) {
+      return { best: null, alternatives: [] };
+    }
+    if (maxScore >= 0.25) {
+      const cutoff = Math.max(0.25, maxScore - 0.15);
+      const topTier = scored.filter((s) => s.score >= cutoff).map((s) => s.candidate);
+      if (topTier.length > 0) {
+        pool = topTier;
+      }
     }
   }
 

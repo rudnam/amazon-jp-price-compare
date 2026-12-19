@@ -3,7 +3,7 @@ import { fetchPrice as fetchYahooPrice } from './providers/yahoo.js';
 import { fetchPrice as fetchRakutenPrice } from './providers/rakuten.js';
 import { fetchPrice as fetchKakakuPrice } from './providers/kakaku.js';
 
-const CACHE_PREFIX = 'cache_v3:';
+const CACHE_PREFIX = 'cache_v4:';
 const SETTINGS_KEY = 'settings';
 const MAX_CACHE_ENTRIES = 80;
 
@@ -91,6 +91,7 @@ async function saveSettings(incoming) {
 async function handleFetchPrices({
   query,
   fallbackQuery,
+  referenceTitle,
   jan,
   amazonPrice,
   forceRefresh = false,
@@ -144,6 +145,7 @@ async function handleFetchPrices({
       provider.fn({
         query: cleanQuery,
         fallbackQuery: cleanFallback || null,
+        referenceTitle: referenceTitle || null,
         jan: cleanJan || null,
         amazonPrice: amazonPrice || null,
         settings,
