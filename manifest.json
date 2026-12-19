@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Amazon JP Price Compare",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Compare Amazon.co.jp product prices with Yahoo! Shopping, Rakuten, and Kakaku.com right on the product page.",
   "permissions": [
     "storage"

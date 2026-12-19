@@ -591,6 +591,44 @@
     card.appendChild(list);
   }
 
+  function hasJapanese(str) {
+    return /[\u3040-\u30ff\u3400-\u9fff]/.test(str || '');
+  }
+
+  async function fetchJapaneseTitle(asin) {
+    if (!asin) return null;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const resp = await fetch(
+        `https://www.amazon.co.jp/dp/${encodeURIComponent(asin)}?language=ja_JP`,
+        {
+          credentials: 'omit',
+          signal: controller.signal,
+          headers: { 'Accept-Language': 'ja' },
+        }
+      );
+      if (!resp.ok) return null;
+      const html = await resp.text();
+      const match = html.match(/id=["']productTitle["'][^>]*>([\s\S]*?)<\/span>/i);
+      if (!match || !match[1]) return null;
+      const title = match[1]
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&amp;/g, '&')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;|&apos;/g, "'")
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return hasJapanese(title) ? title : null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function runLookup(product, { forceRefresh = false } = {}) {
     if (!product || isFetching) return;
     isFetching = true;
@@ -600,10 +638,27 @@
     });
 
     try {
+      let lookupQuery = product.query;
+      let lookupFallback = product.fallbackQuery;
+
+      if (product.asin && !product.jan && !hasJapanese(lookupQuery)) {
+        const jpRawTitle = await fetchJapaneseTitle(product.asin);
+        if (jpRawTitle) {
+          const jpQuery = cleanProductTitle(jpRawTitle);
+          const jpFallback = buildShortFallback(jpQuery);
+          if (product.matchTypeKey === 'matchModel') {
+            lookupFallback = jpQuery;
+          } else {
+            lookupQuery = jpQuery;
+            lookupFallback = jpFallback;
+          }
+        }
+      }
+
       const response = await chrome.runtime.sendMessage({
         type: 'FETCH_PRICES',
-        query: product.query,
-        fallbackQuery: product.fallbackQuery,
+        query: lookupQuery,
+        fallbackQuery: lookupFallback,
         jan: product.jan,
         amazonPrice: product.amazonPrice,
         forceRefresh,
