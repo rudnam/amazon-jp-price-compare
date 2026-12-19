@@ -20,6 +20,13 @@ function buildSearchUrl(term) {
   return `https://kakaku.com/search_results/${encodeShiftJisPercent(sanitized)}/`;
 }
 
+function stripColorSuffix(term) {
+  if (!term) return '';
+  return String(term)
+    .replace(/\b([A-Z]{1,4}-[A-Z0-9]{2,8})-[A-Z]{1,3}\b/gi, '$1')
+    .trim();
+}
+
 export async function fetchPrice({
   query,
   fallbackQuery,
@@ -29,11 +36,16 @@ export async function fetchPrice({
   settings,
 }) {
   const primaryTerm = jan || query;
+  const baseModelTerm = !jan ? stripColorSuffix(primaryTerm) : '';
   let searchUrl = buildSearchUrl(primaryTerm);
 
   try {
-    const attempts = [primaryTerm];
-    if (fallbackQuery && fallbackQuery !== primaryTerm) {
+    const attempts = [];
+    if (baseModelTerm && baseModelTerm !== primaryTerm) {
+      attempts.push(baseModelTerm);
+    }
+    attempts.push(primaryTerm);
+    if (fallbackQuery && !attempts.includes(fallbackQuery)) {
       attempts.push(fallbackQuery);
     }
 
@@ -42,7 +54,7 @@ export async function fetchPrice({
       searchUrl = attemptUrl;
       try {
         const html = await fetchHtml(attemptUrl);
-        const candidates = parseKakakuHtml(html);
+        const candidates = parseKakakuHtml(html, attemptUrl);
         const { best } = pickBestCandidate(
           candidates,
           amazonPrice,
@@ -61,7 +73,7 @@ export async function fetchPrice({
             shopName: best.shopName,
             url: best.url,
             searchUrl: attemptUrl,
-            extra: best.extra || '最安目安',
+            extra: best.extra || null,
             errorMessage: null,
           };
         }
@@ -100,20 +112,14 @@ export async function fetchPrice({
   }
 }
 
-function parseKakakuHtml(html) {
-  const candidates = [];
+function parseKakakuHtml(html, searchUrl) {
+  const catalogCandidates = [];
+  const shopCandidates = [];
 
   // 1. Parse Kakaku result cards (c-list1_cell p-resultItem)
   const cards = html.split('c-list1_cell p-resultItem');
-  for (let i = 1; i < cards.length && candidates.length < 25; i += 1) {
+  for (let i = 1; i < cards.length && i <= 30; i += 1) {
     const card = cards[i];
-
-    const linkMatch = card.match(
-      /href="((?:https?:\/\/kakaku\.com)?\/item\/[A-Z]\d+\/?)"/i
-    );
-    if (!linkMatch) continue;
-    const url = sanitizeUrl(linkMatch[1], BASE_URL);
-    if (!url) continue;
 
     let price = null;
     const ptMatch = card.match(/p-item_priceNum[^>]*>[^0-9]*([\d,]+)/);
@@ -133,19 +139,27 @@ function parseKakakuHtml(html) {
       card.match(/alt="([^"]{2,140})"/i);
     const title = nameMatch ? nameMatch[1] : '';
 
-    candidates.push({
-      price,
-      title,
-      shopName: '',
-      url,
-    });
+    const linkMatch = card.match(
+      /href="((?:https?:\/\/kakaku\.com)?\/item\/[A-Z]\d+\/?)"/i
+    );
+    if (linkMatch) {
+      const url = sanitizeUrl(linkMatch[1], BASE_URL);
+      if (url) {
+        catalogCandidates.push({ price, title, shopName: '', url });
+      }
+    } else if (searchUrl) {
+      shopCandidates.push({ price, title, shopName: '', url: searchUrl });
+    }
+  }
+
+  if (catalogCandidates.length > 0) {
+    return catalogCandidates;
+  }
+  if (shopCandidates.length > 0) {
+    return shopCandidates;
   }
 
   // 2. JSON-LD fallback
-  if (candidates.length === 0) {
-    const jsonLd = extractJsonLd(html);
-    candidates.push(...extractCandidatesFromJsonLd(jsonLd, BASE_URL));
-  }
-
-  return candidates;
+  const jsonLd = extractJsonLd(html);
+  return extractCandidatesFromJsonLd(jsonLd, BASE_URL);
 }
