@@ -3,7 +3,7 @@ import { fetchPrice as fetchYahooPrice } from './providers/yahoo.js';
 import { fetchPrice as fetchRakutenPrice } from './providers/rakuten.js';
 import { fetchPrice as fetchKakakuPrice } from './providers/kakaku.js';
 
-const CACHE_PREFIX = 'cache_v6:';
+const CACHE_PREFIX = 'cache_v7:';
 const SETTINGS_KEY = 'settings';
 const MAX_CACHE_ENTRIES = 80;
 

@@ -141,6 +141,9 @@
           cleaned &&
           cleaned.length >= 3 &&
           cleaned.length <= 40 &&
+          /[A-Za-z]/.test(cleaned) &&
+          /\d/.test(cleaned) &&
+          !/[\/\\]/.test(cleaned) &&
           !/^B0[A-Z0-9]{8}$/i.test(cleaned)
         ) {
           modelNumber = cleaned;
@@ -170,6 +173,9 @@
             if (
               val.length >= 3 &&
               val.length <= 40 &&
+              /[A-Za-z]/.test(val) &&
+              /\d/.test(val) &&
+              !/[\/\\]/.test(val) &&
               !/^B0[A-Z0-9]{8}$/i.test(val)
             ) {
               modelNumber = val;

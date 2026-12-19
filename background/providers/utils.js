@@ -280,6 +280,30 @@ function scoreCandidate(candidate, { referenceTitle, query, amazonPrice }) {
     score -= 0.35;
   }
 
+  // Accessory / replacement-part / refill / used mismatch penalty
+  const mismatchTerms = [
+    '詰替',
+    '詰め替え',
+    '互換',
+    'カバー',
+    'ケース',
+    '保護フィルム',
+    'イヤーパッド',
+    '替え',
+    'パッキン',
+    'せんカバー',
+    'パーツ',
+    '中古',
+  ];
+  const normRef = normalizeText(refText);
+  const normCand = normalizeText(candTitle);
+  for (const term of mismatchTerms) {
+    if (!normRef.includes(term) && normCand.includes(term)) {
+      score -= 0.40;
+      break;
+    }
+  }
+
   // Price proximity bonus
   if (amazonPrice > 0) {
     if (candidate.price >= amazonPrice * 0.45 && candidate.price <= amazonPrice * 1.8) {

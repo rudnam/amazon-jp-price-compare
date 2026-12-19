@@ -22,8 +22,10 @@ function buildSearchUrl(term) {
 
 function extractBaseModel(term) {
   if (!term) return '';
-  const match = String(term).match(/\b([A-Z]{1,4}-[A-Z0-9]{2,8})(?:-[A-Z]{1,3})?\b/i);
-  return match ? match[1].toUpperCase() : '';
+  const hyphenMatch = String(term).match(/\b([A-Z]{1,4}-[A-Z0-9]{2,8})(?:-[A-Z]{1,3})?\b/i);
+  if (hyphenMatch) return hyphenMatch[1].toUpperCase();
+  const alphaNumMatch = String(term).match(/\b([A-Z]{1,4}\d{2,6}[A-Z0-9]{0,4})\b/i);
+  return alphaNumMatch ? alphaNumMatch[1].toUpperCase() : '';
 }
 
 export async function fetchPrice({
