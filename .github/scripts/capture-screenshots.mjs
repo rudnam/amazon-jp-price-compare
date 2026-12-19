@@ -1,6 +1,9 @@
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
-import { chromium } from 'playwright';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('/tmp/pw/node_modules/playwright');
 
 const baseUrl = process.env.BASE_URL || 'http://127.0.0.1:4322';
 const outDir = path.resolve('e2e/test-results');
