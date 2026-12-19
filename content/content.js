@@ -15,56 +15,32 @@
 
   const I18N = {
     en: {
-      cardTitle: 'Price Compare',
-      queryBtn: 'Query',
-      refreshBtn: 'Refresh',
-      searching: 'Searching...',
-      searchBtn: 'Search',
-      queryPlaceholder: 'Enter search keywords...',
-      matchProduct: 'Product',
-      matchModel: 'Model',
-      matchCustom: 'Custom',
+      cardTitle: 'Other Stores',
       sites: {
         yahoo: 'Yahoo! Shopping',
         rakuten: 'Rakuten',
         kakaku: 'Kakaku.com',
       },
-      cheaperSuffix: 'cheaper',
-      sameAsAmazon: 'Same as Amazon',
-      viewSearch: 'View search →',
-      openSearchResults: 'Open search results',
-      noEnabledStores: 'No enabled stores (check extension settings)',
-      fetchErrorPrefix: 'Could not fetch prices',
+      savePrefix: 'Save',
+      sameAsAmazon: 'Same price',
+      viewSearch: 'Search ↗',
+      noEnabledStores: 'No stores enabled in extension settings.',
+      fetchErrorPrefix: 'Could not load prices',
       commError: 'Connection error',
-      footerCached: 'Cached (30m)',
-      footerFresh: 'Updated just now',
-      footerTip: 'Check shipping & points on store page',
     },
     ja: {
-      cardTitle: '他サイト価格比較',
-      queryBtn: '検索語',
-      refreshBtn: '更新',
-      searching: '検索中...',
-      searchBtn: '再検索',
-      queryPlaceholder: '検索キーワードを入力...',
-      matchProduct: '商品名',
-      matchModel: '型番',
-      matchCustom: '手動検索',
+      cardTitle: '他のショップの価格',
       sites: {
         yahoo: 'Yahoo!ショッピング',
         rakuten: '楽天市場',
         kakaku: '価格.com',
       },
-      cheaperSuffix: '安い',
-      sameAsAmazon: 'Amazonと同額',
-      viewSearch: '検索を見る →',
-      openSearchResults: '検索結果ページを開く',
-      noEnabledStores: '有効な比較サイトがありません（拡張機能アイコンから設定できます）',
+      saveSuffix: 'おトク',
+      sameAsAmazon: '同額',
+      viewSearch: '検索 ↗',
+      noEnabledStores: '表示するショップが設定されていません。',
       fetchErrorPrefix: '価格を取得できませんでした',
       commError: '通信エラー',
-      footerCached: 'キャッシュ表示 (30分有効)',
-      footerFresh: '最新価格を取得しました',
-      footerTip: '送料・ポイント等はリンク先で確認',
     },
   };
 
@@ -337,115 +313,56 @@
       }
       .ajpc-card {
         border: 1px solid #e5e7eb;
-        border-radius: 10px;
+        border-radius: 12px;
         background: #ffffff;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-        padding: 12px 14px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        padding: 12px 14px 8px;
         font-size: 13px;
         line-height: 1.45;
       }
       .ajpc-header {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        margin-bottom: 8px;
-      }
-      .ajpc-title-wrap {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        min-width: 0;
+        margin-bottom: 6px;
       }
       .ajpc-title {
-        font-weight: 700;
+        font-weight: 600;
         font-size: 13px;
-        color: #111827;
-      }
-      .ajpc-pill {
-        font-size: 10px;
-        font-weight: 600;
-        padding: 2px 6px;
-        border-radius: 999px;
-        background: #eff6ff;
-        color: #1d4ed8;
-        border: 1px solid #bfdbfe;
-        white-space: nowrap;
-      }
-      .ajpc-actions {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
-      .ajpc-btn {
-        appearance: none;
-        border: 1px solid #d1d5db;
-        background: #f9fafb;
         color: #374151;
-        border-radius: 6px;
-        padding: 3px 8px;
-        font-size: 11px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: background 0.15s ease;
-      }
-      .ajpc-btn:hover {
-        background: #f3f4f6;
-      }
-      .ajpc-btn:disabled {
-        opacity: 0.55;
-        cursor: default;
-      }
-      .ajpc-query-bar {
-        display: none;
-        gap: 6px;
-        margin-bottom: 10px;
-      }
-      .ajpc-query-bar.open {
-        display: flex;
-      }
-      .ajpc-query-input {
-        flex: 1;
-        min-width: 0;
-        border: 1px solid #d1d5db;
-        border-radius: 6px;
-        padding: 5px 8px;
-        font-size: 12px;
-        color: #111827;
       }
       .ajpc-list {
         display: flex;
         flex-direction: column;
-        gap: 6px;
       }
       .ajpc-row {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        padding: 7px 9px;
+        padding: 9px 6px;
+        border-top: 1px solid #f1f5f9;
         border-radius: 8px;
-        background: #f9fafb;
-        border: 1px solid #f3f4f6;
         text-decoration: none;
         color: inherit;
-        transition: border-color 0.15s ease, background 0.15s ease;
+        transition: background 0.15s ease;
+      }
+      .ajpc-row:first-child {
+        border-top: none;
       }
       .ajpc-row:hover {
-        border-color: #cbd5e1;
-        background: #f3f4f6;
+        background: #f8fafc;
       }
       .ajpc-row-left {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 10px;
         min-width: 0;
         flex: 1;
       }
       .ajpc-badge {
-        width: 22px;
-        height: 22px;
-        border-radius: 6px;
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
         color: #ffffff;
         font-weight: 700;
         font-size: 11px;
@@ -461,11 +378,11 @@
       }
       .ajpc-site-name {
         font-weight: 600;
-        font-size: 12px;
+        font-size: 13px;
         color: #111827;
       }
       .ajpc-sub {
-        font-size: 11px;
+        font-size: 11.5px;
         color: #6b7280;
         white-space: nowrap;
         overflow: hidden;
@@ -475,24 +392,29 @@
         display: flex;
         flex-direction: column;
         align-items: flex-end;
+        gap: 2px;
         flex-shrink: 0;
       }
       .ajpc-price {
         font-weight: 700;
-        font-size: 14px;
+        font-size: 15px;
+        font-variant-numeric: tabular-nums;
         color: #111827;
       }
       .ajpc-price-cheaper {
         color: #059669;
       }
-      .ajpc-diff {
-        font-size: 11px;
+      .ajpc-diff-pill {
+        font-size: 10.5px;
         font-weight: 600;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: #ecfdf5;
+        color: #047857;
       }
-      .ajpc-diff-cheaper {
-        color: #059669;
-      }
-      .ajpc-diff-higher {
+      .ajpc-diff-muted {
+        font-size: 11px;
+        font-weight: 500;
         color: #6b7280;
       }
       .ajpc-fallback-link {
@@ -501,7 +423,8 @@
         color: #2563eb;
       }
       .ajpc-skeleton {
-        height: 36px;
+        height: 40px;
+        margin: 4px 0;
         border-radius: 8px;
         background: linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%);
         background-size: 200% 100%;
@@ -510,14 +433,6 @@
       @keyframes ajpc-shimmer {
         0% { background-position: 200% 0; }
         100% { background-position: -200% 0; }
-      }
-      .ajpc-footer {
-        margin-top: 8px;
-        font-size: 11px;
-        color: #6b7280;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
       }
     `;
   }
@@ -536,8 +451,6 @@
     loading,
     results,
     error,
-    cached,
-    queryOpen = false,
     language = activeLanguagePref,
   }) {
     const root = ensureCardMounted();
@@ -554,86 +467,12 @@
     const header = document.createElement('div');
     header.className = 'ajpc-header';
 
-    const titleWrap = document.createElement('div');
-    titleWrap.className = 'ajpc-title-wrap';
-
     const title = document.createElement('span');
     title.className = 'ajpc-title';
     title.textContent = t.cardTitle;
 
-    const pill = document.createElement('span');
-    pill.className = 'ajpc-pill';
-    const matchLabel =
-      product.matchTypeKey === 'JAN'
-        ? `JAN: ${product.jan}`
-        : `${t[product.matchTypeKey] || t.matchProduct}: ${product.query.slice(0, 18)}`;
-    pill.textContent = matchLabel;
-
-    titleWrap.append(title, pill);
-
-    const actions = document.createElement('div');
-    actions.className = 'ajpc-actions';
-
-    const editBtn = document.createElement('button');
-    editBtn.type = 'button';
-    editBtn.className = 'ajpc-btn';
-    editBtn.textContent = t.queryBtn;
-
-    const refreshBtn = document.createElement('button');
-    refreshBtn.type = 'button';
-    refreshBtn.className = 'ajpc-btn';
-    refreshBtn.textContent = loading ? t.searching : t.refreshBtn;
-    refreshBtn.disabled = loading;
-
-    actions.append(editBtn, refreshBtn);
-    header.append(titleWrap, actions);
+    header.appendChild(title);
     card.appendChild(header);
-
-    // Collapsible query editor
-    const queryBar = document.createElement('form');
-    queryBar.className = queryOpen ? 'ajpc-query-bar open' : 'ajpc-query-bar';
-
-    const queryInput = document.createElement('input');
-    queryInput.type = 'text';
-    queryInput.className = 'ajpc-query-input';
-    queryInput.value = product.query;
-    queryInput.placeholder = t.queryPlaceholder;
-
-    const applyBtn = document.createElement('button');
-    applyBtn.type = 'submit';
-    applyBtn.className = 'ajpc-btn';
-    applyBtn.textContent = t.searchBtn;
-
-    queryBar.append(queryInput, applyBtn);
-    card.appendChild(queryBar);
-
-    editBtn.addEventListener('click', () => {
-      queryBar.classList.toggle('open');
-      if (queryBar.classList.contains('open')) {
-        queryInput.focus();
-      }
-    });
-
-    queryBar.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const nextQuery = queryInput.value.trim();
-      if (!nextQuery) return;
-      currentProduct = {
-        ...currentProduct,
-        query: nextQuery,
-        fallbackQuery: null,
-        jan: null,
-        matchTypeKey: 'matchCustom',
-      };
-      runLookup(currentProduct, { forceRefresh: true, queryOpen: true });
-    });
-
-    refreshBtn.addEventListener('click', () => {
-      runLookup(currentProduct, {
-        forceRefresh: true,
-        queryOpen: queryBar.classList.contains('open'),
-      });
-    });
 
     // Body
     const list = document.createElement('div');
@@ -695,17 +534,18 @@
       const siteName = document.createElement('span');
       siteName.className = 'ajpc-site-name';
       siteName.textContent = t.sites[item.site] || item.siteName;
+      info.appendChild(siteName);
 
-      const sub = document.createElement('span');
-      sub.className = 'ajpc-sub';
       if (item.status === 'ok') {
         const subParts = [item.shopName, item.extra, item.title].filter(Boolean);
-        sub.textContent = subParts.join(' · ') || t.openSearchResults;
-      } else {
-        sub.textContent = t.openSearchResults;
+        if (subParts.length > 0) {
+          const sub = document.createElement('span');
+          sub.className = 'ajpc-sub';
+          sub.textContent = subParts.join(' · ');
+          info.appendChild(sub);
+        }
       }
 
-      info.append(siteName, sub);
       left.append(badge, info);
 
       const right = document.createElement('div');
@@ -723,13 +563,16 @@
           const diff = item.price - product.amazonPrice;
           const diffEl = document.createElement('span');
           if (diff < 0) {
-            diffEl.className = 'ajpc-diff ajpc-diff-cheaper';
-            diffEl.textContent = `${formatYen(Math.abs(diff))} ${t.cheaperSuffix}`;
+            diffEl.className = 'ajpc-diff-pill';
+            diffEl.textContent =
+              lang === 'ja'
+                ? `${formatYen(Math.abs(diff))} ${t.saveSuffix}`
+                : `${t.savePrefix} ${formatYen(Math.abs(diff))}`;
           } else if (diff > 0) {
-            diffEl.className = 'ajpc-diff ajpc-diff-higher';
+            diffEl.className = 'ajpc-diff-muted';
             diffEl.textContent = `+${formatYen(diff)}`;
           } else {
-            diffEl.className = 'ajpc-diff ajpc-diff-higher';
+            diffEl.className = 'ajpc-diff-muted';
             diffEl.textContent = t.sameAsAmazon;
           }
           right.appendChild(diffEl);
@@ -746,23 +589,14 @@
     }
 
     card.appendChild(list);
-
-    const footer = document.createElement('div');
-    footer.className = 'ajpc-footer';
-    const note = document.createElement('span');
-    note.textContent = cached ? t.footerCached : t.footerFresh;
-    const tip = document.createElement('span');
-    tip.textContent = t.footerTip;
-    footer.append(note, tip);
-    card.appendChild(footer);
   }
 
-  async function runLookup(product, { forceRefresh = false, queryOpen = false } = {}) {
+  async function runLookup(product, { forceRefresh = false } = {}) {
     if (!product || isFetching) return;
     isFetching = true;
 
     requestAnimationFrame(() => {
-      renderCard({ product, loading: true, queryOpen });
+      renderCard({ product, loading: true });
     });
 
     try {
@@ -785,7 +619,6 @@
             product,
             loading: false,
             error: response?.error || I18N[resolveLang()].commError,
-            queryOpen,
           });
           return;
         }
@@ -793,8 +626,6 @@
           product,
           loading: false,
           results: response.results,
-          cached: response.cached,
-          queryOpen,
           language: response.language,
         });
       });
@@ -804,7 +635,6 @@
           product,
           loading: false,
           error: err?.message || I18N[resolveLang()].commError,
-          queryOpen,
         });
       });
     } finally {
