@@ -13,7 +13,11 @@ const SITE_NAME = '価格.com';
 const BASE_URL = 'https://kakaku.com/';
 
 function buildSearchUrl(term) {
-  return `https://kakaku.com/search_results/${encodeShiftJisPercent(term)}/`;
+  const sanitized = String(term || '')
+    .replace(/[\/\\]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return `https://kakaku.com/search_results/${encodeShiftJisPercent(sanitized)}/`;
 }
 
 export async function fetchPrice({ query, fallbackQuery, jan, amazonPrice, settings }) {
