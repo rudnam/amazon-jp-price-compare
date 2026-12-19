@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # PR artifact image upload grant
+      pull-requests: write # PR artifact publishing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+      - name: Capture popup screenshots
+        run: |
+          python3 -m http.server 4322 >/tmp/http.log 2>&1 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          for i in $(seq 30); do curl -fs http://127.0.0.1:4322/popup/popup.html >/dev/null && break; sleep 0.2; done
+          mkdir -p /tmp/pw
+          npm install --prefix /tmp/pw --no-save playwright
+          /tmp/pw/node_modules/.bin/playwright install chromium --with-deps
+          NODE_PATH=/tmp/pw/node_modules node .github/scripts/capture-screenshots.mjs
+      - name: Upload screenshots
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results
+          path: e2e/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Publish screenshots as PR artifact
+        if: always() && !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh extension install github/gh-pr-artifact --pin v0.5.1
+          python3 .github/scripts/publish-pr-screenshots.py \
+            --pr "${{ github.event.pull_request.number }}" \
+            --sha "${{ github.event.pull_request.head.sha }}" \
+            --name web-screenshots \
+            --title "Popup screenshots" \
+            --mode web \
+            --root e2e/test-results
